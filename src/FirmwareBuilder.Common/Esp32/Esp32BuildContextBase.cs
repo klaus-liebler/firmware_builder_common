@@ -28,11 +28,13 @@ public abstract class Esp32BuildContextBase : AbstractBuildContext, IBuildContex
     public string NpmPackagesDir => Esp32Settings.NpmPackagesDir;
     public string WebmanagerBestBinaryBuffersSchemaDir => Esp32Settings.WebmanagerBestBinaryBuffersSchemaDir;
 
-    public string BuildDir => BuildDirStatic;
-    private static readonly string BuildDirStatic = BuildContextPaths.BuildDir(RootDirStatic);
+    // ESP-IDF-Projekt: Standard die Wurzel; eine Ableitung ueberschreibt das fuer ein Unterverzeichnis
+    // (sensact_firmware: esp32_firmware/). BuildDir und PartitionsCsvPath folgen ihm.
+    public virtual string IdfProjectDir => RootDirStatic;
 
-    public string PartitionsCsvPath => PartitionsCsvPathStatic;
-    private static readonly string PartitionsCsvPathStatic = Path.Combine(RootDirStatic, "partitions.csv");
+    public string BuildDir => BuildContextPaths.BuildDir(IdfProjectDir);
+
+    public string PartitionsCsvPath => Path.Combine(IdfProjectDir, "partitions.csv");
 
     public string IdfPath
     {

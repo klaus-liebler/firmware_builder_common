@@ -8,7 +8,7 @@ public static class Esp32FirmwareBuildService
     public static void Run(IBuildContextEsp32 ctx)
     {
         var exportBat = Path.Combine(ctx.IdfPath, "export.bat");
-        ProcessRunner.RunInheritShellCommand($"\"{exportBat}\" && idf.py build", ctx.RootDir);
+        ProcessRunner.RunInheritShellCommand($"\"{exportBat}\" && idf.py build", ctx.IdfProjectDir);
         Console.WriteLine("Firmware gebaut.");
     }
 }

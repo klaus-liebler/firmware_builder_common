@@ -11,8 +11,12 @@ public interface IBuildContextEsp32 : IBuildContext
     // nicht auf eine echte ESP-IDF-Installation zeigt -- export.bat/export.ps1 muss vorher gelaufen sein).
     string IdfPath { get; }
 
-    string BuildDir { get; }
-    string PartitionsCsvPath { get; }
+    // Verzeichnis des ESP-IDF-Projekts (CMakeLists.txt, main/, sdkconfig, partitions.csv; idf.py
+    // laeuft dort). Standard: RootDir - ein Projekt kann es in ein Unterverzeichnis legen.
+    string IdfProjectDir => RootDir;
+
+    string BuildDir { get; }            // <IdfProjectDir>/build
+    string PartitionsCsvPath { get; }   // <IdfProjectDir>/partitions.csv
     bool FlashEncryptionKeyBurnedAndActivated { get; }
 
     // npm-Projekt-Konventionen fuer generierte TS-Konsumenten (s. WsProtocolBuildService,

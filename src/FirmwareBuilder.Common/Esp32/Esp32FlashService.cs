@@ -42,7 +42,7 @@ public static class Esp32FlashService
         }
 
         Console.WriteLine($"Flashe {sections.Count} Sektionen (unverschluesselt)...");
-        EspToolService.WriteFlash(sections, ctx.RootDir);
+        EspToolService.WriteFlash(sections, ctx.IdfProjectDir);
         Console.WriteLine("Flash (nicht verschluesselt) abgeschlossen.");
 
         if (resetNvsPartition)
@@ -53,7 +53,7 @@ public static class Esp32FlashService
                 throw new InvalidOperationException("nvs-Partition hat kein Offset in partitions.csv -- kann nicht geloescht werden.");
             }
             Console.WriteLine($"--resetNVSPartition: loesche nvs-Partition (Offset 0x{nvs.Offset:X}, Groesse 0x{nvs.Size:X}) -- WLAN-/Usersettings gehen verloren.");
-            EspToolService.EraseRegion($"0x{nvs.Offset:X}", nvs.Size, ctx.RootDir);
+            EspToolService.EraseRegion($"0x{nvs.Offset:X}", nvs.Size, ctx.IdfProjectDir);
             Console.WriteLine("nvs-Partition geloescht.");
         }
     }
