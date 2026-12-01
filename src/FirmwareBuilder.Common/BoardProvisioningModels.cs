@@ -13,7 +13,8 @@ public sealed record DeviceIdentity(
     [property: JsonPropertyName("usbNcmMac")] string UsbNcmMac,
     [property: JsonPropertyName("ethMac")] string EthMac,
     [property: JsonPropertyName("boardName")] string BoardName,
-    [property: JsonPropertyName("certificate")] CertificateInfo Certificate);
+    [property: JsonPropertyName("certificate")] CertificateInfo Certificate,
+    [property: JsonPropertyName("bacnetInstance")] uint BacnetInstance);
 
 public sealed record HardwareIdsResult(string BoardId, string Hostname, string ChipUid);
 

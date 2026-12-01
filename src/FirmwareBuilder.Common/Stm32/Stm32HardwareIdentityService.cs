@@ -116,6 +116,23 @@ public static class Stm32HardwareIdentityService
 
     public static string ToHex2(byte b) => b.ToString("X2");
 
+    /// <summary>The BACnet device instance (Device object identifier, 0..4194302): FNV-1a over the
+    /// 12 UID octets, modulo 4194303 (4194303 itself is the wildcard instance). Derived like the
+    /// MAC addresses, so it is stable for a board and needs no entry of its own.</summary>
+    public static uint ComputeBacnetInstance(uint[] words)
+    {
+        var hash = 2166136261u;
+        foreach (var w in words)
+        {
+            for (var shift = 24; shift >= 0; shift -= 8)
+            {
+                hash ^= (byte)(w >> shift);
+                hash *= 16777619u;
+            }
+        }
+        return hash % 4194303u;
+    }
+
     private static byte[] ComputeUsbNcmMac(uint[] words)
     {
         var (w0, w1, w2) = (words[0], words[1], words[2]);

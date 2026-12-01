@@ -135,7 +135,8 @@ public static class Stm32BoardProvisioningService
             string.Join(":", snapshot.UsbNcmMacBytes.Select(Stm32HardwareIdentityService.ToHex2)),
             string.Join(":", snapshot.EthMacBytes.Select(Stm32HardwareIdentityService.ToHex2)),
             snapshot.BoardName,
-            certInfo);
+            certInfo,
+            Stm32HardwareIdentityService.ComputeBacnetInstance(snapshot.ChipUidWords));
 
         // hh und JSON werden aus DENSELBEN snapshot/certInfo-Objekten gerendert (keine zwei separat
         // konstruierten Sichten mehr) und tragen dadurch denselben Feldumfang -- device_ids.hh
@@ -212,6 +213,7 @@ public static class Stm32BoardProvisioningService
             DEVICE_IDS_CONST uint8_t DEVICE_USB_NCM_MAC[6] = {{{netMacInit}}};
             DEVICE_IDS_CONST char DEVICE_USB_NCM_MAC_STRING[] = "{{netMacString}}";
             DEVICE_IDS_CONST uint8_t DEVICE_ETH_MAC[6] = {{{ethMacInit}}};
+            DEVICE_IDS_CONST uint32_t DEVICE_BACNET_INSTANCE = {{Stm32HardwareIdentityService.ComputeBacnetInstance(snapshot.ChipUidWords)}};
             DEVICE_IDS_CONST char DEVICE_CERT_ISSUER[] = "{{cert.Issuer}}";
             DEVICE_IDS_CONST int64_t DEVICE_CERT_ISSUED_AT_EPOCH = {{cert.IssuedAtEpoch}};
             DEVICE_IDS_CONST int64_t DEVICE_CERT_VALID_UNTIL_EPOCH = {{cert.ValidUntilEpoch}};

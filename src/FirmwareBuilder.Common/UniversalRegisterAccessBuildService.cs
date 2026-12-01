@@ -26,7 +26,8 @@ public static class UniversalRegisterAccessBuildService
         Directory.CreateDirectory(request.WebGeneratedDir);
 
         // rtoos: register_map.hpp (Adressen, Tabellengroessen, typisierte RegisterBank-Zugriffe) und
-        // register_map_opcua.hpp (Knoten unter Objects/<OpcUaRootName>, an die Register gebunden).
+        // register_map_opcua.hpp (Knoten unter Objects/<OpcUaRootName>, an die Register gebunden),
+        // register_map_bacnet.hpp (BACnet-Objekte der Register mit [BacnetObject], rtos/bacnet).
         SchemaCompiler.Compile(files, request.OpcUaRootName,
             Path.Combine(request.CoreGeneratedDir, "register_map.hpp"),
             Path.Combine(request.WebGeneratedDir, "register-map.ts"),
@@ -34,7 +35,8 @@ public static class UniversalRegisterAccessBuildService
             request.DocsGeneratedDir is null ? null : Path.Combine(request.DocsGeneratedDir, "modbus-registers.md"),
             request.EtherCat,
             Path.Combine(request.CoreGeneratedDir, "register_map_ethercat.hpp"),
-            request.EtherCat is null ? null : Path.Combine(request.CoreGeneratedDir, $"{request.EtherCat.TypeName}.xml"));
+            request.EtherCat is null ? null : Path.Combine(request.CoreGeneratedDir, $"{request.EtherCat.TypeName}.xml"),
+            Path.Combine(request.CoreGeneratedDir, "register_map_bacnet.hpp"));
 
         var sourcesLabel = request.Sources.Count > 0 ? string.Join(", ", request.Sources) : request.DefaultSchemaDirectory;
         var docsLabel = request.DocsGeneratedDir is null ? "" : $" / {request.DocsGeneratedDir}";
