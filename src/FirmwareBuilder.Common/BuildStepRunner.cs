@@ -60,7 +60,18 @@ public static class BuildStepRunner
                 throw new ArgumentException($"Unbekannter Build-Schritt \"{args[0]}\". Bekannt: {known}");
             }
 
-            var ctx = ctxFactory(args[1..]);
+            // Pflicht-Argumente des Schritts samt aller Unterschritte vorab pruefen, s. RequiredArgsAnalyzer.
+            var stepArgs = args[1..];
+            var required = RequiredArgsAnalyzer.RequiredFlags(method, stepContainers.Select(t => t.Assembly));
+            var missing = required.Where(f => Cli.GetOptionalArgValue(stepArgs, f) is null).ToList();
+            if (missing.Count > 0)
+            {
+                throw new ArgumentException(
+                    $"Build-Schritt \"{args[0]}\" braucht die Argumente {string.Join(" ", required.Select(f => f + " <Wert>"))}; " +
+                    $"es fehlt: {string.Join(", ", missing)}.");
+            }
+
+            var ctx = ctxFactory(stepArgs);
             InvokeCore(args[0], () =>
             {
                 try

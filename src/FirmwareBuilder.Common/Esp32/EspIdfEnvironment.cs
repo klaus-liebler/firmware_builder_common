@@ -15,6 +15,15 @@ public static class EspIdfEnvironment
         lock (gate)
         {
             if (ensured) return;
+            // Aus Git Bash/MSYS2 gestartet erbt der Prozess MSYSTEM (MSYS setzt es auch fuer Windows-
+            // Programme, "env -u" hilft nicht). export.bat bricht dann sofort ab ("This .bat file is for
+            // Windows CMD.EXE shell only."), und auch idf.py lehnt MSYS-Umgebungen ab -- daher fuer
+            // diesen Prozess und alle Kindprozesse entfernen.
+            if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("MSYSTEM")))
+            {
+                Console.WriteLine("MSYSTEM ist gesetzt (Start aus Git Bash/MSYS2) -- wird fuer ESP-IDF entfernt.");
+                Environment.SetEnvironmentVariable("MSYSTEM", null);
+            }
             if (OnPath("esptool.exe") || OnPath("esptool"))
             {
                 ensured = true;
@@ -32,7 +41,7 @@ public static class EspIdfEnvironment
             }
             Console.WriteLine($"ESP-IDF-Umgebung nicht aktiv -- fuehre {exportBat} aus ...");
             // export.bat schreibt Hinweise auf stdout; die verwerfen, danach die Umgebung mit "set" ausgeben
-            var output = ProcessRunner.Run("cmd.exe", ["/d", "/c", $"\"{exportBat}\" >nul 2>&1 && set"], idf);
+            var output = RunCmdRaw($"/d /c \"call \"{exportBat}\" >nul 2>&1 && set\"", idf);
             int n = 0;
             foreach (var line in output.Split('\n'))
             {
@@ -52,6 +61,30 @@ public static class EspIdfEnvironment
             Console.WriteLine($"ESP-IDF-Umgebung uebernommen ({n} Variablen).");
             ensured = true;
         }
+    }
+
+    // cmd.exe wertet Anfuehrungszeichen nach eigenen Regeln aus; ProcessRunner (ArgumentList) maskiert
+    // innere Anfuehrungszeichen als \" -- das versteht cmd nicht, export.bat liefe dann gar nicht. Daher
+    // die Kommandozeile hier unveraendert uebergeben.
+    private static string RunCmdRaw(string arguments, string workingDirectory)
+    {
+        var psi = new System.Diagnostics.ProcessStartInfo("cmd.exe", arguments)
+        {
+            WorkingDirectory = workingDirectory,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+        };
+        using var process = System.Diagnostics.Process.Start(psi)!;
+        var stdoutTask = process.StandardOutput.ReadToEndAsync();
+        var stderrTask = process.StandardError.ReadToEndAsync();
+        Task.WaitAll(stdoutTask, stderrTask);
+        process.WaitForExit();
+        if (process.ExitCode != 0)
+        {
+            throw new InvalidOperationException($"cmd.exe {arguments} beendet mit Exit-Code {process.ExitCode}.\n{stderrTask.Result}{stdoutTask.Result}");
+        }
+        return stdoutTask.Result;
     }
 
     private static bool OnPath(string file)
