@@ -14,6 +14,7 @@ public static class EspToolService
 
     public static Esp32HardwareIds ReadHardwareIds(string workingDirectory)
     {
+        EspIdfEnvironment.Ensure();
         var (chipType, mac, port) = ReadMacAndChipType(workingDirectory);
         var hasEncryptionKey = ReadFlashEncryptionKeyPresence(port, workingDirectory);
         return new Esp32HardwareIds(chipType, mac, hasEncryptionKey);
@@ -23,6 +24,7 @@ public static class EspToolService
     // "schnelle" Baudrate (s. idf.py-Standardvorgabe -b 921600) und wird von der USB/UART-Bruecke
     // jedes esp32s3-Boards hier unterstuetzt -- deutlich kuerzere Flash-Zeiten ohne Zusatzrisiko.
     private const string FastBaudRate = "921600";
+    private const string SafeBaudRate = "115200";
 
     public static void WriteFlash(IReadOnlyList<(string Offset, string File)> sections, string workingDirectory)
     {
@@ -33,11 +35,23 @@ public static class EspToolService
             args.Add(file);
         }
 
-        ProcessRunner.RunInherit("esptool", args, workingDirectory);
+        EspIdfEnvironment.Ensure();
+        try
+        {
+            ProcessRunner.RunInherit("esptool", args, workingDirectory);
+        }
+        catch (ProcessException) when (args[1] == FastBaudRate)
+        {
+            // manche USB-Seriell-Wandler schaffen 921600 nicht zuverlaessig ("Corrupt data"): langsam wiederholen
+            Console.WriteLine($"Flashen mit {FastBaudRate} Baud fehlgeschlagen -- neuer Versuch mit {SafeBaudRate} Baud.");
+            args[1] = SafeBaudRate;
+            ProcessRunner.RunInherit("esptool", args, workingDirectory);
+        }
     }
 
     public static void EraseRegion(string offset, long size, string workingDirectory)
     {
+        EspIdfEnvironment.Ensure();
         ProcessRunner.RunInherit("esptool", ["--baud", FastBaudRate, "erase-region", offset, $"0x{size:X}"], workingDirectory);
     }
 
