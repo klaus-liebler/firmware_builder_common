@@ -24,7 +24,9 @@ public static class EspIdfEnvironment
                 Console.WriteLine("MSYSTEM ist gesetzt (Start aus Git Bash/MSYS2) -- wird fuer ESP-IDF entfernt.");
                 Environment.SetEnvironmentVariable("MSYSTEM", null);
             }
-            if (OnPath("esptool.exe") || OnPath("esptool"))
+            // Ein global (pip) installiertes esptool heisst noch nicht, dass die IDF aktiv ist: erst
+            // idf.py im PATH (setzt export.bat) zeigt das.
+            if (IdfActive())
             {
                 ensured = true;
                 return;
@@ -54,9 +56,9 @@ public static class EspIdfEnvironment
                 Environment.SetEnvironmentVariable(key, value);
                 n++;
             }
-            if (!OnPath("esptool.exe") && !OnPath("esptool"))
+            if (!IdfActive())
             {
-                throw new InvalidOperationException($"Nach {exportBat} ist esptool immer noch nicht im PATH -- ESP-IDF-Werkzeuge mit install.bat installieren.");
+                throw new InvalidOperationException($"Nach {exportBat} sind idf.py/esptool immer noch nicht im PATH -- ESP-IDF-Werkzeuge mit install.bat installieren.");
             }
             Console.WriteLine($"ESP-IDF-Umgebung uebernommen ({n} Variablen).");
             ensured = true;
@@ -86,6 +88,8 @@ public static class EspIdfEnvironment
         }
         return stdoutTask.Result;
     }
+
+    private static bool IdfActive() => OnPath("idf.py") && (OnPath("esptool.exe") || OnPath("esptool"));
 
     private static bool OnPath(string file)
     {

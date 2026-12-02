@@ -3,7 +3,10 @@ using System.Text.RegularExpressions;
 
 namespace FirmwareBuilder.Common.Esp32;
 
-public sealed record Esp32HardwareIds(string ChipType, long Mac, bool HasFlashEncryptionKey);
+// ChipType wie esptool ihn nennt ("ESP32-S3"), Features die rohe "Features:"-Zeile, FlashSizeMiB
+// die von esptool erkannte Flash-Groesse (null bei "Unknown"), Psram die daraus abgeleitete
+// Anbindung (s. Esp32ChipInfo.DerivePsram; null = nicht sicher ableitbar).
+public sealed record Esp32HardwareIds(string ChipType, long Mac, bool HasFlashEncryptionKey, string Features, int? FlashSizeMiB, string? Psram);
 
 public static class EspToolService
 {
@@ -15,9 +18,9 @@ public static class EspToolService
     public static Esp32HardwareIds ReadHardwareIds(string workingDirectory)
     {
         EspIdfEnvironment.Ensure();
-        var (chipType, mac, port) = ReadMacAndChipType(workingDirectory);
+        var (chipType, mac, port, features, flashSizeMiB) = ReadChipInfo(workingDirectory);
         var hasEncryptionKey = ReadFlashEncryptionKeyPresence(port, workingDirectory);
-        return new Esp32HardwareIds(chipType, mac, hasEncryptionKey);
+        return new Esp32HardwareIds(chipType, mac, hasEncryptionKey, features, flashSizeMiB, Esp32ChipInfo.DerivePsram(chipType, features));
     }
 
     // esptool nutzt ohne "--baud" eine konservative Standardrate. 921600 ist die ueblich empfohlene
@@ -55,16 +58,20 @@ public static class EspToolService
         ProcessRunner.RunInherit("esptool", ["--baud", FastBaudRate, "erase-region", offset, $"0x{size:X}"], workingDirectory);
     }
 
-    private static (string ChipType, long Mac, string Port) ReadMacAndChipType(string workingDirectory)
+    // "esptool flash-id" statt "read-mac": gibt beim Verbinden ebenso Chip, Features und MAC aus und
+    // liest zusaetzlich die Flash-Groesse ("Detected flash size: 8MB").
+    private static (string ChipType, long Mac, string Port, string Features, int? FlashSizeMiB) ReadChipInfo(string workingDirectory)
     {
-        var output = ProcessRunner.Run("esptool", ["read-mac"], workingDirectory);
+        var output = ProcessRunner.Run("esptool", ["flash-id"], workingDirectory);
+        var featuresMatch = Regex.Match(output, @"Features:[ \t]*([^\r\n]*)");
+        var flashMatch = Regex.Match(output, @"Detected flash size:\s*(\d+)MB");
         var chipMatch = Regex.Match(output, @"Chip type:\s*(\S+)");
         var macMatch = Regex.Match(output, @"MAC:\s*([0-9a-fA-F:]{17})");
         var portMatch = Regex.Match(output, @"Serial port (\S+):");
 
         if (!chipMatch.Success || !macMatch.Success || !portMatch.Success)
         {
-            throw new InvalidOperationException($"\"esptool read-mac\" lieferte kein auswertbares Ergebnis:\n{output}");
+            throw new InvalidOperationException($"\"esptool flash-id\" lieferte kein auswertbares Ergebnis:\n{output}");
         }
 
         var macBytes = macMatch.Groups[1].Value.Split(':').Select(h => Convert.ToByte(h, 16)).ToArray();
@@ -74,7 +81,9 @@ public static class EspToolService
             mac = (mac << 8) | b;
         }
 
-        return (chipMatch.Groups[1].Value, mac, portMatch.Groups[1].Value);
+        return (chipMatch.Groups[1].Value, mac, portMatch.Groups[1].Value,
+            featuresMatch.Success ? featuresMatch.Groups[1].Value.Trim() : "",
+            flashMatch.Success ? int.Parse(flashMatch.Groups[1].Value) : null);
     }
 
     private static bool ReadFlashEncryptionKeyPresence(string port, string workingDirectory)

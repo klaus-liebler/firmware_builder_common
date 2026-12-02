@@ -43,7 +43,16 @@ public sealed record BoardRecord(
     [property: JsonPropertyName("boardVersion")] long? BoardVersion = null,
     // ESP32-spezifisch (IBuildContextEsp32.FlashEncryptionKeyBurnedAndActivated) -- bei STM32
     // bedeutungslos, bleibt dort immer null.
-    [property: JsonPropertyName("flashEncryptionKeyBurnedAndActivated")] bool? FlashEncryptionKeyBurnedAndActivated = null);
+    [property: JsonPropertyName("flashEncryptionKeyBurnedAndActivated")] bool? FlashEncryptionKeyBurnedAndActivated = null,
+    // ESP32-spezifisch, beim USB-Anschluss von esptool gelesen (s. Esp32BoardProvisioningService):
+    // Groesse des SPI-Flash in MiB, PSRAM-Anbindung ("none", "quad", "octal") und die rohe
+    // "Features:"-Zeile von esptool. Der Chip selbst steht in McuType (z.B. "ESP32-S3").
+    // Fehlt ein Wert, bricht der Firmware-Build ab, statt zu raten. HardwareInfoSource sagt, woher
+    // die Werte stammen ("esptool <Datum>" oder ein Vermerk bei Handeintrag).
+    [property: JsonPropertyName("flashSizeMiB")] int? FlashSizeMiB = null,
+    [property: JsonPropertyName("psram")] string? Psram = null,
+    [property: JsonPropertyName("chipFeatures")] string? ChipFeatures = null,
+    [property: JsonPropertyName("hardwareInfoSource")] string? HardwareInfoSource = null);
 
 public sealed record FlashEvent(
     [property: JsonPropertyName("flashedAtEpoch")] long FlashedAtEpoch,
@@ -110,6 +119,9 @@ public static class BoardStateStore
         File.WriteAllText(boardJsonPath, JsonSerializer.Serialize(touched, JsonDefaults.Pretty) + "\n");
         return touched;
     }
+
+    public static void Save(string boardJsonPath, BoardRecord board) =>
+        File.WriteAllText(boardJsonPath, JsonSerializer.Serialize(board, JsonDefaults.Pretty) + "\n");
 
     public static void RecordSuccessfulFlash(IBoardsDirectoryOptions boardStorage, RecordFlashParams p)
     {
