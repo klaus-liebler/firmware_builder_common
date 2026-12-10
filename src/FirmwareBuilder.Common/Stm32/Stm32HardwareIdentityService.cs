@@ -34,15 +34,19 @@ public static class Stm32HardwareIdentityService
     public static Stm32UidReadResult ReadUniqueId(IStm32ProgrammerOptions options, string workingDirectory)
     {
         var cliPath = options.ResolveStm32ProgrammerCli();
-        var deviceId = ParseDeviceId(RunProgrammer(cliPath, ["-c", "port=SWD"], workingDirectory));
-        if (!UidAddressByDeviceId.TryGetValue(deviceId, out var uidAddress))
+        // the connection that worked (normal or under reset) also reads the UID
+        return Stm32Connection.WithFallback(connect =>
         {
-            throw new InvalidOperationException(
-                $"Unbekannter Chip (Device ID 0x{deviceId:X3}): keine Unique-ID-Adresse hinterlegt. Bekannt: " +
-                string.Join(", ", UidAddressByDeviceId.Keys.Select(k => $"0x{k:X3}")) + ".");
-        }
-        var output = RunProgrammer(cliPath, ["-c", "port=SWD", "-r32", uidAddress, "12"], workingDirectory);
-        return ParseUniqueId(output, uidAddress);
+            var deviceId = ParseDeviceId(ProcessRunner.Run(cliPath, connect, workingDirectory));
+            if (!UidAddressByDeviceId.TryGetValue(deviceId, out var uidAddress))
+            {
+                throw new InvalidOperationException(
+                    $"Unbekannter Chip (Device ID 0x{deviceId:X3}): keine Unique-ID-Adresse hinterlegt. Bekannt: " +
+                    string.Join(", ", UidAddressByDeviceId.Keys.Select(k => $"0x{k:X3}")) + ".");
+            }
+            var output = ProcessRunner.Run(cliPath, [.. connect, "-r32", uidAddress, "12"], workingDirectory);
+            return ParseUniqueId(output, uidAddress);
+        }, ex => RunProgrammerError(cliPath, ex));
     }
 
     /// <summary>Die Device ID aus der Verbindungsausgabe von STM32_Programmer_CLI ("Device ID   : 0x450").</summary>
@@ -56,30 +60,24 @@ public static class Stm32HardwareIdentityService
         return Convert.ToInt32(match.Groups[1].Value, 16);
     }
 
-    private static string RunProgrammer(string cliPath, string[] args, string workingDirectory)
+    /// The final failure of the connection (normal and under reset), explained.
+    private static Exception RunProgrammerError(string cliPath, ProcessException ex)
     {
-        try
+        if (ex.ExitCode == -1)
         {
-            return ProcessRunner.Run(cliPath, args, workingDirectory);
+            return new InvalidOperationException(
+                $"STM32_Programmer_CLI.exe nicht gefunden unter:\n  {cliPath}\n" +
+                "Pruefe die STM32CubeProgrammer-Installation bzw. die Umgebungsvariable STM32_PRG_PATH " +
+                "(darf auf die .exe selbst oder deren bin/-Ordner zeigen).", ex);
         }
-        catch (ProcessException ex)
-        {
-            if (ex.ExitCode == -1)
-            {
-                throw new InvalidOperationException(
-                    $"STM32_Programmer_CLI.exe nicht gefunden unter:\n  {cliPath}\n" +
-                    "Pruefe die STM32CubeProgrammer-Installation bzw. die Umgebungsvariable STM32_PRG_PATH " +
-                    "(darf auf die .exe selbst oder deren bin/-Ordner zeigen).", ex);
-            }
 
-            var details = (ex.StdErr.Length > 0 ? ex.StdErr : ex.StdOut).Trim();
-            throw new InvalidOperationException(
-                $"STM32_Programmer_CLI konnte das Board nicht auslesen (Exit-Code {ex.ExitCode}).\n" +
-                "Moegliche Ursachen: ST-LINK nicht angeschlossen/nicht mit Strom versorgt, oder bereits von " +
-                "einer anderen Anwendung belegt (z.B. eine laufende Debug-Sitzung in STM32CubeIDE -- die " +
-                "beenden und erneut versuchen).\n" +
-                (details.Length > 0 ? $"Ausgabe des Tools:\n{details}" : ""), ex);
-        }
+        var details = (ex.StdErr.Length > 0 ? ex.StdErr : ex.StdOut).Trim();
+        return new InvalidOperationException(
+            $"STM32_Programmer_CLI konnte das Board nicht auslesen (Exit-Code {ex.ExitCode}, auch nicht unter Reset).\n" +
+            "Moegliche Ursachen: ST-LINK nicht angeschlossen/nicht mit Strom versorgt, oder bereits von " +
+            "einer anderen Anwendung belegt (z.B. eine laufende Debug-Sitzung in STM32CubeIDE -- die " +
+            "beenden und erneut versuchen), oder NRST nicht am ST-LINK-Stecker.\n" +
+            (details.Length > 0 ? $"Ausgabe des Tools:\n{details}" : ""), ex);
     }
 
     /// <summary>Die drei UID-Woerter aus der Ausgabe von "-r32 &lt;uidAddress&gt; 12".</summary>

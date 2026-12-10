@@ -6,7 +6,8 @@ public static class Stm32FlashService
 {
     public static void FlashElfAndVerify(IStm32ProgrammerOptions programmer, string elfPath, string rootDir)
     {
-        ProcessRunner.RunInherit(programmer.ResolveStm32ProgrammerCli(), ["-c", "port=SWD", "-w", elfPath, "-v", "-rst"], rootDir);
+        Stm32Connection.WithFallback(connect =>
+            ProcessRunner.RunInherit(programmer.ResolveStm32ProgrammerCli(), [.. connect, "-w", elfPath, "-v", "-rst"], rootDir));
     }
 
     public static string? TryDetectStlinkProbeSerial(IStm32ProgrammerOptions programmer, string rootDir)
